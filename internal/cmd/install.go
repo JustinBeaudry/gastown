@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/steveyegge/gastown/internal/agent"
 	"github.com/steveyegge/gastown/internal/beads"
-	"github.com/steveyegge/gastown/internal/claude"
 	"github.com/steveyegge/gastown/internal/config"
 	"github.com/steveyegge/gastown/internal/deps"
 	"github.com/steveyegge/gastown/internal/formula"
@@ -179,13 +179,23 @@ func runInstall(cmd *cobra.Command, args []string) error {
 		fmt.Printf("   ✓ Created CLAUDE.md\n")
 	}
 
-	// Ensure Mayor has Claude settings with SessionStart hooks.
-	// This ensures gt prime runs on Claude startup, which outputs the Mayor
+	// Ensure Mayor has agent settings (e.g., .claude/settings.json).
+	// This ensures gt prime runs on agent startup, which outputs the Mayor
 	// delegation protocol - critical for preventing direct implementation.
-	if err := claude.EnsureSettingsForRole(absPath, "mayor"); err != nil {
-		fmt.Printf("   %s Could not create .claude/settings.json: %v\n", style.Dim.Render("⚠"), err)
+	// We use ResolveAgentConfig to determine the agent type, assuming no rig path yet.
+	rc := config.ResolveAgentConfig(absPath, "")
+	if err := agent.EnsureSettings(absPath, "mayor", rc); err != nil {
+		fmt.Printf("   %s Could not ensure agent settings: %v\n", style.Dim.Render("⚠"), err)
 	} else {
-		fmt.Printf("   ✓ Created .claude/settings.json\n")
+		// Only print if we actually created something or did something useful?
+		// EnsureSettings currently returns nil if no settings needed.
+		// We can print a generic success or check if file exists.
+		// For now, let's just say we ensured settings.
+		if agent.IsClaude(rc) {
+			fmt.Printf("   ✓ Created .claude/settings.json\n")
+		} else {
+			fmt.Printf("   ✓ Ensured agent settings\n")
+		}
 	}
 
 	// Initialize git BEFORE beads so that bd can compute repository fingerprint.

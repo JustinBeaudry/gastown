@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/steveyegge/gastown/internal/agent"
 	"github.com/steveyegge/gastown/internal/beads"
 	"github.com/steveyegge/gastown/internal/config"
 	"github.com/steveyegge/gastown/internal/constants"
@@ -529,6 +530,19 @@ func runDeaconTriggerPending(cmd *cobra.Command, args []string) error {
 // ensurePatrolHooks creates .claude/settings.json with hooks for patrol roles.
 // This is idempotent - if hooks already exist, it does nothing.
 func ensurePatrolHooks(workspacePath string) error {
+	// Only create hooks if we are running Claude
+	// Since ensurePatrolHooks is called during Deacon startup, we can infer
+	// the agent type from the town configuration.
+	// For now, if we are here, we assume we might need hooks.
+	// But to be safe for Gemini, we should check if .claude dir is appropriate.
+	// However, this function specifically creates .claude/settings.json.
+	// If the agent is Gemini, this file is just ignored, which is fine.
+	// But let's check the agent config to be cleaner.
+	rc := config.ResolveAgentConfig(filepath.Dir(workspacePath), "") // Deacon is town-level
+	if !agent.IsClaude(rc) {
+		return nil // Skip for non-Claude agents
+	}
+
 	settingsPath := filepath.Join(workspacePath, ".claude", "settings.json")
 
 	// Check if already exists

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
-	"github.com/steveyegge/gastown/internal/claude"
+	"github.com/steveyegge/gastown/internal/agent"
 	"github.com/steveyegge/gastown/internal/config"
 	"github.com/steveyegge/gastown/internal/constants"
 	"github.com/steveyegge/gastown/internal/rig"
@@ -321,9 +321,13 @@ func ensureWitnessSession(rigName string, r *rig.Rig) (bool, error) {
 		}
 	}
 
-	// Ensure Claude settings exist (autonomous role needs mail in SessionStart)
-	if err := claude.EnsureSettingsForRole(witnessDir, "witness"); err != nil {
-		return false, fmt.Errorf("ensuring Claude settings: %w", err)
+	// Resolve agent configuration
+	townRoot := filepath.Dir(r.Path)
+	rc := config.ResolveAgentConfig(townRoot, r.Path)
+
+	// Ensure agent settings exist (only if agent requires them, e.g. Claude)
+	if err := agent.EnsureSettings(witnessDir, "witness", rc); err != nil {
+		return false, fmt.Errorf("ensuring agent settings: %w", err)
 	}
 
 	// Create new tmux session
