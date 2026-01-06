@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/steveyegge/gastown/internal/claude"
+	"github.com/steveyegge/gastown/internal/agent"
 	"github.com/steveyegge/gastown/internal/config"
 	"github.com/steveyegge/gastown/internal/constants"
 	"github.com/steveyegge/gastown/internal/rig"
@@ -137,9 +137,13 @@ func (m *Manager) Start(polecat string, opts StartOptions) error {
 		workDir = m.polecatDir(polecat)
 	}
 
-	// Ensure Claude settings exist (autonomous role needs mail in SessionStart)
-	if err := claude.EnsureSettingsForRole(workDir, "polecat"); err != nil {
-		return fmt.Errorf("ensuring Claude settings: %w", err)
+	// Resolve agent configuration to determine agent type
+	townRoot := filepath.Dir(m.rig.Path)
+	rc := config.ResolveAgentConfig(townRoot, m.rig.Path)
+
+	// Ensure agent settings exist (only if agent requires them, e.g. Claude)
+	if err := agent.EnsureSettings(workDir, "polecat", rc); err != nil {
+		return fmt.Errorf("ensuring agent settings: %w", err)
 	}
 
 	// Create session
@@ -161,7 +165,7 @@ func (m *Manager) Start(polecat string, opts StartOptions) error {
 	// Town beads use hq- prefix and store hooks, mail, and cross-rig coordination.
 	// BEADS_NO_DAEMON=1 prevents daemon from committing to wrong branch.
 	// Using town-level beads ensures gt prime and bd commands can find hooked work.
-	townRoot := filepath.Dir(m.rig.Path) // Town root is parent of rig directory
+	// townRoot is already defined above
 	beadsDir := filepath.Join(townRoot, ".beads")
 	debugSession("SetEnvironment BEADS_DIR", m.tmux.SetEnvironment(sessionID, "BEADS_DIR", beadsDir))
 	debugSession("SetEnvironment BEADS_NO_DAEMON", m.tmux.SetEnvironment(sessionID, "BEADS_NO_DAEMON", "1"))

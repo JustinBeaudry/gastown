@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/steveyegge/gastown/internal/agent"
 	"github.com/steveyegge/gastown/internal/beads"
-	"github.com/steveyegge/gastown/internal/claude"
 	"github.com/steveyegge/gastown/internal/config"
 	"github.com/steveyegge/gastown/internal/events"
 	"github.com/steveyegge/gastown/internal/mail"
@@ -162,9 +162,13 @@ func (m *Manager) Start(foreground bool) error {
 		refineryRigDir = m.workDir
 	}
 
-	// Ensure Claude settings exist (autonomous role needs mail in SessionStart)
-	if err := claude.EnsureSettingsForRole(refineryRigDir, "refinery"); err != nil {
-		return fmt.Errorf("ensuring Claude settings: %w", err)
+	// Resolve agent configuration
+	townRoot := filepath.Dir(m.rig.Path)
+	rc := config.ResolveAgentConfig(townRoot, m.rig.Path)
+
+	// Ensure agent settings exist (only if agent requires them, e.g. Claude)
+	if err := agent.EnsureSettings(refineryRigDir, "refinery", rc); err != nil {
+		return fmt.Errorf("ensuring agent settings: %w", err)
 	}
 
 	if err := t.NewSession(sessionID, refineryRigDir); err != nil {
